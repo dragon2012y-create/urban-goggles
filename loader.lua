@@ -1,40 +1,77 @@
-local USER = "dragon2012y-create"
-local REPO = "urban-goggles"
-local BRANCH = "main"
-local BASE = "https://raw.githubusercontent.com/" .. USER .. "/" .. REPO .. "/" .. BRANCH .. "/"
+local U="dragon2012y-create"
+local R="urban-goggles"
+local B="https://raw.githubusercontent.com/"
+  ..U.."/"..R.."/main/"
 
-local function fetch(name)
-    local ok, body = pcall(function()
-        return game:HttpGet(BASE .. name .. "?t=" .. os.time())
-    end)
-    return ok and type(body) == "string" and body or nil
+local function f(n)
+  local o,b=pcall(function()
+    return game:HttpGet(B..n.."?t="..os.time())
+  end)
+  return o and type(b)=="string" and b or ""
 end
 
--- 1) เช็คสถานะเปิด/ปิดจากระยะไกล
-local status = fetch("status.txt")
-if status and status:find("DISABLED") then
-    print("[DragonHub] ปิดใช้งานจากระยะไกล")
-    if getgenv().DragonHubCleanup then pcall(getgenv().DragonHubCleanup) end
-    return
+if getgenv().DragonHubCleanup then
+  pcall(getgenv().DragonHubCleanup)
 end
 
--- 2) เช็คเวอร์ชัน อัปเดตอัตโนมัติ
-local remoteVer = fetch("version.txt")
-remoteVer = remoteVer and remoteVer:gsub("%s+", "") or nil
-local localVer = getgenv().DragonHubVersion
+if f("status.txt"):find("DISABLED") then
+  print("[DragonHub] ปิดแล้ว")
+  return
+end
 
-if (not localVer) or (remoteVer and remoteVer ~= localVer) then
-    local src = fetch("main.lua")
-    if src and #src > 500 then
-        getgenv().DragonHubVersion = remoteVer or tostring(os.time())
-        loadstring(src, "@DragonHubMain")()
+local v=f("version.txt"):gsub("%s+","")
+local old=getgenv().DragonHubVersion
+
+if not old or (v~="" and v~=old) then
+  local s=f("main.lua")
+  if #s>500 then
+    s=s..[[
+
+getgenv().DragonHubCleanup=function()
+  for _,c in ipairs(connections) do
+    pcall(function() c:Disconnect() end)
+  end
+  local fns={SpeedRestore,FlyRestore,
+    NoclipRestore,EffectsRestore,
+    ESPRestore,GunESPRestore,
+    SpectateRestore,WarpFlingRestore,
+    WarpFlingSheriffRestore,
+    ManualShootRestore}
+  for _,fn in ipairs(fns) do
+    if fn then pcall(fn) end
+  end
+  local p=(gethui and gethui()) or CoreGui
+  local names={GUI_NAME,"DragonShootBtn"}
+  for _,n in ipairs(names) do
+    local g=p:FindFirstChild(n)
+    if g then g:Destroy() end
+  end
+end
+]]
+    getgenv().DragonHubVersion=
+      v~="" and v or tostring(os.time())
+    loadstring(s,"@DragonHub")()
+  end
+end
+
+task.spawn(function()
+  while true do
+    task.wait(30)
+    if f("status.txt"):find("DISABLED") then
+      if getgenv().DragonHubCleanup then
+        pcall(getgenv().DragonHubCleanup)
+      end
+      return
     end
-end
+  end
+end)
 
--- 3) รันตัวเองใหม่หลังวาปข้ามเกม
-local q = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport)
+local q=queue_on_teleport
+  or queueonteleport
+  or (syn and syn.queue_on_teleport)
 if q then
-    pcall(function()
-        q('loadstring(game:HttpGet("' .. BASE .. 'loader.lua?t=' .. os.time() .. '"))()')
-    end)
+  pcall(function()
+    q('loadstring(game:HttpGet("'..B
+      ..'loader.lua?t='..os.time()..'"))()')
+  end)
 end
